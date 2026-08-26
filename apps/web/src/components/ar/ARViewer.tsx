@@ -13,6 +13,7 @@ declare global {
           ar?: boolean;
           'ar-modes'?: string;
           'ar-scale'?: string;
+          'ar-placement'?: string;
           'camera-controls'?: boolean;
           'touch-action'?: string;
           'shadow-intensity'?: string;
@@ -30,6 +31,7 @@ declare global {
           'field-of-view'?: string;
           'auto-rotate-delay'?: string;
           'interaction-prompt'?: string;
+          scale?: string;
         },
         HTMLElement
       >;
@@ -46,7 +48,15 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
   const modelViewerRef = useRef<HTMLElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [arSupported, setArSupported] = useState<boolean | null>(null);
+  const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+
+  useEffect(() => {
+    // Detectar plataforma
+    const ua = navigator.userAgent;
+    setIsIOS(/iPad|iPhone|iPod/.test(ua));
+    setIsAndroid(/Android/.test(ua));
+  }, []);
 
   useEffect(() => {
     const modelViewer = modelViewerRef.current;
@@ -55,17 +65,6 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
     const handleLoad = () => {
       setIsLoading(false);
       setError(null);
-
-      // Verificar soporte AR después de cargar
-      // @ts-ignore
-      if (modelViewer.canActivateAR !== undefined) {
-        // @ts-ignore
-        setArSupported(modelViewer.canActivateAR);
-      } else {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        const isAndroid = /Android/.test(navigator.userAgent);
-        setArSupported(isIOS || isAndroid);
-      }
     };
 
     const handleError = () => {
@@ -81,6 +80,15 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
       modelViewer.removeEventListener('error', handleError);
     };
   }, [modelUrl]);
+
+  const handleDownloadGLB = () => {
+    const link = document.createElement('a');
+    link.href = modelUrl;
+    link.download = 'mueble.glb';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
     <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300">
@@ -110,8 +118,9 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
         src={modelUrl}
         alt={title}
         ar
-        ar-modes="webxr scene-viewer quick-look"
-        ar-scale="auto"
+        ar-modes={isIOS ? "quick-look" : "scene-viewer webxr"}
+        ar-scale="fixed"
+        ar-placement="floor"
         camera-controls
         touch-action="pan-y"
         shadow-intensity="1"
@@ -126,6 +135,7 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
         field-of-view="30deg"
         interaction-prompt="none"
         loading="eager"
+        scale="0.01 0.01 0.01"
         style={{
           width: '100%',
           height: '100%',
@@ -134,38 +144,82 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
           left: 0,
         }}
       >
-        {/* Botón AR grande y visible */}
-        <button
-          slot="ar-button"
+        {/* Botón AR - Solo para Android */}
+        {!isIOS && (
+          <button
+            slot="ar-button"
+            style={{
+              position: 'absolute',
+              bottom: '24px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              backgroundColor: '#2563eb',
+              color: 'white',
+              padding: '16px 32px',
+              borderRadius: '9999px',
+              border: 'none',
+              fontSize: '18px',
+              fontWeight: '600',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              boxShadow: '0 10px 25px rgba(37, 99, 235, 0.4)',
+              cursor: 'pointer',
+            }}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 4v6h2V6h4V4H3zm18 0h-6v2h4v4h2V4zM5 18H3v6h6v-2H5v-4zm14 0v4h-4v2h6v-6h-2z" />
+              <path d="M12 8l-4 6h3v4h2v-4h3l-4-6z" />
+            </svg>
+            Ver en tu espacio
+          </button>
+        )}
+      </model-viewer>
+
+      {/* Panel para iOS */}
+      {isIOS && !isLoading && (
+        <div
           style={{
             position: 'absolute',
             bottom: '24px',
             left: '50%',
             transform: 'translateX(-50%)',
-            backgroundColor: '#2563eb',
-            color: 'white',
-            padding: '16px 32px',
-            borderRadius: '9999px',
-            border: 'none',
-            fontSize: '18px',
-            fontWeight: '600',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            boxShadow: '0 10px 25px rgba(37, 99, 235, 0.4)',
-            cursor: 'pointer',
+            backgroundColor: 'white',
+            padding: '20px',
+            borderRadius: '16px',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
+            textAlign: 'center',
+            maxWidth: '90%',
+            width: '320px',
           }}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 4v6h2V6h4V4H3zm18 0h-6v2h4v4h2V4zM5 18H3v6h6v-2H5v-4zm14 0v4h-4v2h6v-6h-2z" />
-            <path d="M12 8l-4 6h3v4h2v-4h3l-4-6z" />
-          </svg>
-          Ver en tu espacio
-        </button>
-      </model-viewer>
+          <p style={{ marginBottom: '12px', color: '#374151', fontSize: '14px' }}>
+            <strong>iOS requiere formato USDZ</strong>
+          </p>
+          <p style={{ marginBottom: '16px', color: '#6b7280', fontSize: '13px' }}>
+            Descarga el archivo GLB y ábrelo con una app como "Reality Converter" o "3D Scanner App"
+          </p>
+          <button
+            onClick={handleDownloadGLB}
+            style={{
+              backgroundColor: '#2563eb',
+              color: 'white',
+              padding: '12px 24px',
+              borderRadius: '9999px',
+              border: 'none',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              width: '100%',
+            }}
+          >
+            Descargar modelo GLB
+          </button>
+        </div>
+      )}
 
-      {/* Indicador AR */}
-      {arSupported !== null && !isLoading && (
+      {/* Indicador de plataforma */}
+      {!isLoading && (
         <div
           style={{
             position: 'absolute',
@@ -186,10 +240,10 @@ export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
               width: '8px',
               height: '8px',
               borderRadius: '50%',
-              backgroundColor: arSupported ? '#22c55e' : '#eab308',
+              backgroundColor: isAndroid ? '#22c55e' : '#eab308',
             }}
           />
-          {arSupported ? 'AR disponible' : 'Solo vista 3D'}
+          {isAndroid ? 'AR disponible' : isIOS ? 'Requiere USDZ' : 'Vista 3D'}
         </div>
       )}
     </div>
