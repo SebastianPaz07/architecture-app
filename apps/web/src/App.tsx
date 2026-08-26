@@ -1,11 +1,32 @@
 import { Canvas3D, Toolbar, PropertiesPanel } from '@/components/editor';
 import { ARViewer } from '@/components/ar';
+import { MobileToolbar, MobilePropertiesDrawer } from '@/components/ui';
 import { useEditorStore } from '@/stores/editorStore';
 import { useAppStore } from '@/stores/appStore';
 import { createModelURL, downloadGLB } from '@/lib/gltfExporter';
+import { useState, useEffect } from 'react';
+
+// Hook para detectar si es móvil
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  return isMobile;
+}
 
 function EditorView() {
+  const isMobile = useIsMobile();
   const pieces = useEditorStore((s) => s.pieces);
+  const selectedPieceId = useEditorStore((s) => s.selectedPieceId);
   const setView = useAppStore((s) => s.setView);
   const setModelUrl = useAppStore((s) => s.setModelUrl);
   const setExporting = useAppStore((s) => s.setExporting);
@@ -22,11 +43,8 @@ function EditorView() {
       setExporting(true);
       setExportError(null);
 
-      // Crear URL del modelo
       const url = await createModelURL(pieces);
       setModelUrl(url);
-
-      // Cambiar a vista AR
       setView('ar-preview');
     } catch (error) {
       console.error('Error al exportar:', error);
@@ -56,29 +74,28 @@ function EditorView() {
   return (
     <>
       {/* Header */}
-      <header className="h-14 bg-white border-b border-gray-200 flex items-center px-4 shrink-0">
+      <header className="h-14 bg-white border-b border-gray-200 flex items-center px-4 shrink-0 z-30">
         <h1 className="text-lg font-semibold text-gray-800">
           Muebles AR
         </h1>
-        <span className="ml-2 text-sm text-gray-500">
-          Editor 3D
-        </span>
 
         <div className="flex-1" />
 
         {/* Contador de piezas */}
-        <span className="text-sm text-gray-500 mr-4">
+        <span className="text-sm text-gray-500 mr-2 md:mr-4">
           {pieces.length} {pieces.length === 1 ? 'pieza' : 'piezas'}
         </span>
 
-        {/* Botón descargar */}
-        <button
-          onClick={handleDownloadGLB}
-          disabled={pieces.length === 0 || isExporting}
-          className="btn btn-secondary text-sm mr-2 disabled:opacity-50"
-        >
-          Descargar GLB
-        </button>
+        {/* Botón descargar - solo en desktop */}
+        {!isMobile && (
+          <button
+            onClick={handleDownloadGLB}
+            disabled={pieces.length === 0 || isExporting}
+            className="btn btn-secondary text-sm mr-2 disabled:opacity-50"
+          >
+            Descargar GLB
+          </button>
+        )}
 
         {/* Botón AR */}
         <button
@@ -89,12 +106,13 @@ function EditorView() {
           {isExporting ? (
             <>
               <LoadingSpinner />
-              Exportando...
+              <span className="hidden sm:inline">Exportando...</span>
             </>
           ) : (
             <>
               <ARIconSmall />
-              Ver en AR
+              <span className="hidden sm:inline">Ver en AR</span>
+              <span className="sm:hidden">AR</span>
             </>
           )}
         </button>
@@ -102,14 +120,31 @@ function EditorView() {
 
       {/* Main content */}
       <main className="flex-1 relative overflow-hidden">
+        {/* Canvas 3D - siempre visible */}
         <Canvas3D />
-        <Toolbar />
-        <PropertiesPanel />
 
-        {/* Instrucciones */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-lg text-sm">
-          Click en una pieza para seleccionarla | Arrastra para mover | Scroll para zoom
-        </div>
+        {/* Desktop: Toolbar y PropertiesPanel */}
+        {!isMobile && (
+          <>
+            <Toolbar />
+            <PropertiesPanel />
+          </>
+        )}
+
+        {/* Mobile: Componentes móviles */}
+        {isMobile && (
+          <>
+            <MobileToolbar />
+            {selectedPieceId && <MobilePropertiesDrawer />}
+          </>
+        )}
+
+        {/* Instrucciones - solo desktop */}
+        {!isMobile && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-lg text-sm">
+            Click en una pieza para seleccionarla | Arrastra para mover | Scroll para zoom
+          </div>
+        )}
       </main>
     </>
   );
@@ -121,7 +156,6 @@ function ARPreviewView() {
 
   const handleBack = () => {
     setView('editor');
-    // No limpiamos la URL inmediatamente por si quiere volver
   };
 
   if (!modelUrl) {
@@ -146,58 +180,33 @@ function ARPreviewView() {
           className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
         >
           <BackIcon />
-          <span>Volver al editor</span>
+          <span className="hidden sm:inline">Volver al editor</span>
         </button>
 
         <div className="flex-1" />
 
         <h1 className="text-lg font-semibold text-gray-800">
-          Vista previa AR
+          Vista AR
         </h1>
 
         <div className="flex-1" />
-
-        {/* Espacio para balance visual */}
-        <div className="w-32" />
+        <div className="w-10" />
       </header>
 
-      {/* AR Viewer */}
-      <main className="flex-1 p-4 bg-gray-100">
-        <div className="max-w-3xl mx-auto h-full">
+      {/* AR Viewer - pantalla completa en móvil */}
+      <main className="flex-1 flex flex-col bg-gray-100 overflow-hidden">
+        <div className="flex-1 relative">
           <ARViewer
             modelUrl={modelUrl}
             title="Mi Mueble"
           />
+        </div>
 
-          {/* Instrucciones adicionales */}
-          <div className="mt-4 bg-white rounded-lg p-4 shadow">
-            <h3 className="font-semibold text-gray-800 mb-2">
-              Cómo usar la Realidad Aumentada
-            </h3>
-            <ul className="text-sm text-gray-600 space-y-1">
-              <li className="flex items-start gap-2">
-                <span className="text-blue-600">1.</span>
-                <span>Presiona el botón "Ver en tu espacio"</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-blue-600">2.</span>
-                <span>Apunta tu cámara a una superficie plana (piso o mesa)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-blue-600">3.</span>
-                <span>Toca la pantalla para colocar el mueble</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-blue-600">4.</span>
-                <span>Usa gestos para mover y rotar el mueble</span>
-              </li>
-            </ul>
-
-            <div className="mt-4 p-3 bg-yellow-50 rounded-lg text-sm text-yellow-800">
-              <strong>Nota:</strong> La función AR requiere un dispositivo móvil (iPhone o Android)
-              con soporte para realidad aumentada.
-            </div>
-          </div>
+        {/* Instrucciones compactas */}
+        <div className="bg-white p-4 border-t">
+          <p className="text-sm text-gray-600 text-center">
+            Toca <strong>"Ver en tu espacio"</strong> y apunta la cámara al piso
+          </p>
         </div>
       </main>
     </>
@@ -208,7 +217,7 @@ function App() {
   const currentView = useAppStore((s) => s.currentView);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-gray-100">
+    <div className="h-screen w-screen flex flex-col bg-gray-100 overflow-hidden">
       {currentView === 'editor' && <EditorView />}
       {currentView === 'ar-preview' && <ARPreviewView />}
     </div>

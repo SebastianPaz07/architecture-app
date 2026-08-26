@@ -12,7 +12,11 @@
       "Bash(netsh advfirewall firewall add rule:*)",
       "Bash(npx localtunnel --port 3002)",
       "Bash(git init:*)",
-      "Bash(git branch:*)"
+      "Bash(git branch:*)",
+      "Bash(git commit:*)",
+      "Bash(git remote add:*)",
+      "Bash(git push:*)",
+      "Bash(git add:*)"
     ]
   }
 }

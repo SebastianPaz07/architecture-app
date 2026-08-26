@@ -24,11 +24,12 @@ declare global {
           loading?: 'auto' | 'lazy' | 'eager';
           reveal?: 'auto' | 'manual' | 'interaction';
           'environment-image'?: string;
-          'skybox-image'?: string;
           'camera-orbit'?: string;
           'min-camera-orbit'?: string;
           'max-camera-orbit'?: string;
           'field-of-view'?: string;
+          'auto-rotate-delay'?: string;
+          'interaction-prompt'?: string;
         },
         HTMLElement
       >;
@@ -39,16 +40,9 @@ declare global {
 interface ARViewerProps {
   modelUrl: string;
   title?: string;
-  poster?: string;
-  onARStatusChange?: (status: 'not-presenting' | 'session-started' | 'object-placed') => void;
 }
 
-export function ARViewer({
-  modelUrl,
-  title = 'Mueble 3D',
-  poster,
-  onARStatusChange,
-}: ARViewerProps) {
+export function ARViewer({ modelUrl, title = 'Mueble 3D' }: ARViewerProps) {
   const modelViewerRef = useRef<HTMLElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,67 +55,51 @@ export function ARViewer({
     const handleLoad = () => {
       setIsLoading(false);
       setError(null);
-    };
 
-    const handleError = () => {
-      setError('Error al cargar el modelo 3D');
-      setIsLoading(false);
-    };
-
-    const handleARStatus = (event: Event) => {
-      const status = (event as CustomEvent).detail.status;
-      onARStatusChange?.(status);
-    };
-
-    // Detectar soporte AR
-    const checkARSupport = async () => {
-      // @ts-ignore - model-viewer expone canActivateAR
+      // Verificar soporte AR después de cargar
+      // @ts-ignore
       if (modelViewer.canActivateAR !== undefined) {
         // @ts-ignore
         setArSupported(modelViewer.canActivateAR);
       } else {
-        // Fallback: detectar por user agent
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
         const isAndroid = /Android/.test(navigator.userAgent);
         setArSupported(isIOS || isAndroid);
       }
     };
 
+    const handleError = () => {
+      setError('Error al cargar el modelo');
+      setIsLoading(false);
+    };
+
     modelViewer.addEventListener('load', handleLoad);
     modelViewer.addEventListener('error', handleError);
-    modelViewer.addEventListener('ar-status', handleARStatus);
-
-    // Verificar soporte AR cuando el modelo cargue
-    modelViewer.addEventListener('load', checkARSupport);
 
     return () => {
       modelViewer.removeEventListener('load', handleLoad);
       modelViewer.removeEventListener('error', handleError);
-      modelViewer.removeEventListener('ar-status', handleARStatus);
-      modelViewer.removeEventListener('load', checkARSupport);
     };
-  }, [onARStatusChange]);
+  }, [modelUrl]);
 
   return (
-    <div className="relative w-full h-full min-h-[400px] bg-gradient-to-b from-gray-100 to-gray-200 rounded-lg overflow-hidden">
-      {/* Loading indicator */}
+    <div className="absolute inset-0 bg-gradient-to-b from-gray-200 to-gray-300">
+      {/* Loading */}
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center z-10 bg-white/80">
+        <div className="absolute inset-0 flex items-center justify-center z-10 bg-white/90">
           <div className="flex flex-col items-center gap-3">
             <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent" />
-            <span className="text-gray-600">Cargando modelo 3D...</span>
+            <span className="text-gray-600">Cargando modelo...</span>
           </div>
         </div>
       )}
 
-      {/* Error message */}
+      {/* Error */}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center z-10 bg-red-50">
           <div className="text-center p-4">
-            <div className="text-red-600 text-lg mb-2">{error}</div>
-            <p className="text-gray-600 text-sm">
-              Intenta exportar el modelo nuevamente
-            </p>
+            <p className="text-red-600 text-lg mb-2">{error}</p>
+            <p className="text-gray-600 text-sm">Intenta volver y exportar de nuevo</p>
           </div>
         </div>
       )}
@@ -133,67 +111,87 @@ export function ARViewer({
         alt={title}
         ar
         ar-modes="webxr scene-viewer quick-look"
-        ar-scale="fixed"
+        ar-scale="auto"
         camera-controls
         touch-action="pan-y"
         shadow-intensity="1"
-        shadow-softness="0.5"
+        shadow-softness="1"
         auto-rotate
-        rotation-per-second="30deg"
-        exposure="1"
-        camera-orbit="45deg 55deg 150%"
-        min-camera-orbit="auto auto 50%"
-        max-camera-orbit="auto auto 300%"
+        rotation-per-second="20deg"
+        auto-rotate-delay="0"
+        exposure="1.2"
+        camera-orbit="45deg 60deg auto"
+        min-camera-orbit="auto auto 5%"
+        max-camera-orbit="auto auto 500%"
         field-of-view="30deg"
-        poster={poster}
+        interaction-prompt="none"
         loading="eager"
-        style={{ width: '100%', height: '100%', minHeight: '400px' }}
+        style={{
+          width: '100%',
+          height: '100%',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+        }}
       >
-        {/* Botón AR personalizado */}
+        {/* Botón AR grande y visible */}
         <button
           slot="ar-button"
-          className="absolute bottom-6 left-1/2 transform -translate-x-1/2
-                     bg-blue-600 text-white px-8 py-4 rounded-full
-                     font-semibold shadow-xl hover:bg-blue-700
-                     active:scale-95 transition-all
-                     flex items-center gap-3 text-lg"
+          style={{
+            position: 'absolute',
+            bottom: '24px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: '#2563eb',
+            color: 'white',
+            padding: '16px 32px',
+            borderRadius: '9999px',
+            border: 'none',
+            fontSize: '18px',
+            fontWeight: '600',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            boxShadow: '0 10px 25px rgba(37, 99, 235, 0.4)',
+            cursor: 'pointer',
+          }}
         >
-          <ARIcon />
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 4v6h2V6h4V4H3zm18 0h-6v2h4v4h2V4zM5 18H3v6h6v-2H5v-4zm14 0v4h-4v2h6v-6h-2z" />
+            <path d="M12 8l-4 6h3v4h2v-4h3l-4-6z" />
+          </svg>
           Ver en tu espacio
         </button>
-
-        {/* Indicador de AR */}
-        {arSupported !== null && (
-          <div className="absolute top-4 right-4 flex items-center gap-2 bg-white/90 px-3 py-1.5 rounded-full text-sm shadow">
-            {arSupported ? (
-              <>
-                <span className="w-2 h-2 bg-green-500 rounded-full" />
-                <span className="text-gray-700">AR disponible</span>
-              </>
-            ) : (
-              <>
-                <span className="w-2 h-2 bg-yellow-500 rounded-full" />
-                <span className="text-gray-700">Solo vista 3D</span>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Instrucciones */}
-        <div className="absolute bottom-24 left-1/2 transform -translate-x-1/2
-                        bg-black/60 text-white px-4 py-2 rounded-lg text-sm text-center">
-          Arrastra para rotar | Pellizca para zoom
-        </div>
       </model-viewer>
-    </div>
-  );
-}
 
-function ARIcon() {
-  return (
-    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 4v6h2V6h4V4H3zm18 0h-6v2h4v4h2V4zM5 18H3v6h6v-2H5v-4zm14 0v4h-4v2h6v-6h-2z" />
-      <path d="M12 8l-4 6h3v4h2v-4h3l-4-6z" />
-    </svg>
+      {/* Indicador AR */}
+      {arSupported !== null && !isLoading && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '16px',
+            right: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: 'rgba(255,255,255,0.95)',
+            padding: '8px 16px',
+            borderRadius: '9999px',
+            fontSize: '14px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+          }}
+        >
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: arSupported ? '#22c55e' : '#eab308',
+            }}
+          />
+          {arSupported ? 'AR disponible' : 'Solo vista 3D'}
+        </div>
+      )}
+    </div>
   );
 }
