@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm init:*)",
+      "Bash(where:*)",
+      "Bash(npm install:*)",
+      "Bash(pnpm install)",
+      "Bash(pnpm approve-builds:*)",
+      "Bash(cat:*)",
+      "Bash(ipconfig:*)",
+      "Bash(findstr:*)",
+      "Bash(netsh advfirewall firewall add rule:*)",
+      "Bash(npx localtunnel --port 3002)",
+      "Bash(git init:*)",
+      "Bash(git branch:*)"
+    ]
+  }
+}

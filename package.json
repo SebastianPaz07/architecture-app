@@ -1,0 +1,20 @@
+{
+  "name": "muebles-ar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @muebles-ar/web dev",
+    "build": "pnpm --filter @muebles-ar/web build",
+    "dev:api": "pnpm --filter @muebles-ar/api dev",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}
