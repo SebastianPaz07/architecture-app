@@ -118,7 +118,6 @@ function EditorView() {
 function ARPreviewView() {
   const modelUrl = useAppStore((s) => s.modelUrl);
   const setView = useAppStore((s) => s.setView);
-  const clearModelUrl = useAppStore((s) => s.clearModelUrl);
 
   const handleBack = () => {
     setView('editor');
